@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>기변병 시뮬레이터</title>
+
+<style>
+  body {
+    margin: 0;
+    background: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #e5e7eb;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .game {
+    background: #020617;
+    width: 100%;
+    max-width: 420px;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 0 40px rgba(0,0,0,0.6);
+  }
+
+  h1 {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .status {
+    background: #020617;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .status p {
+    margin: 6px 0;
+  }
+
+  .result {
+    min-height: 48px;
+    text-align: center;
+    margin: 16px 0;
+    font-weight: bold;
+  }
+
+  button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 10px;
+    border-radius: 10px;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .enhance {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #022c22;
+    font-weight: bold;
+  }
+
+  .reset {
+    background: #1e293b;
+    color: #cbd5f5;
+  }
+
+  .success { color: #22c55e; }
+  .success.high { font-size: 1.4em; text-shadow: 0 0 12px gold; }
+  .fail { color: #ef4444; animation: shake 0.4s; }
+  .hidden { color: #a855f7; animation: glitch 0.8s; }
+
+  @keyframes shake {
+    0%{transform:translateX(0)}
+    25%{transform:translateX(-10px)}
+    50%{transform:translateX(10px)}
+    75%{transform:translateX(-10px)}
+    100%{transform:translateX(0)}
+  }
+
+  @keyframes glitch {
+    30%{transform:scale(1.05) rotate(1deg)}
+    60%{transform:scale(0.95) rotate(-1deg)}
+  }
+</style>
+</head>
+
+<body>
+
+<div class="game">
+  <h1>🚲 기변병 시뮬레이터</h1>
+
+  <div class="status">
+    <p id="brand">브랜드: -</p>
+    <p id="bike">자전거: 따릉이</p>
+    <p id="level">강화 등급: +0</p>
+    <p id="record">최고 기록: 0</p>
+  </div>
+
+  <div id="result" class="result"></div>
+
+  <button id="enhanceBtn" class="enhance" onclick="enhance()">강화하기</button>
+  <button class="reset" onclick="resetGame()">새 게임</button>
+</div>
+
+<script>
+const successRates = [1,0.9,0.8,0.7,0.6,0.3,0.1];
+
+  const loadingMessages = [
+    "자전거 강화중...",
+    "자전거 기변중..."
+  ];
+
+  const successMessages = [
+    "자전거 강화에 성공하였습니다!",
+    "자전거 기변에 성공하였습니다!",
+    "자전거 호작질에 성공하였습니다!"
+  ];
+
+  const failMessages = [
+    "쩌적\n프레임에 크랙이 발생하였습니다...",
+    "아내에게 발각되어 집에서 쫓겨났습니다...",
+    "남산빵에서 패배하여 자전거를 빼앗겼습니다...",
+    "낙차하여 자전거가 파손되었습니다 땃...",
+    "자전거를 복동당하였습니다..."
+  ];
+
+
+  const normalTrees = [
+    { name: "피나렐로", bikes: ["FP1","라자","간","파리스","F","프린스","도그마 F"] },
+    { name: "캐논데일", bikes: ["퀵","캐드 옵티모","캐드 12","캐드 13","슈퍼식스 에보","슈퍼식스 에보 하이모드","슈퍼식스 에보 LAB71"] },
+
+    { name: "메리다 올라운드", bikes: ["스피더","스컬트라100","스컬트라400","스컬트라4000","스컬트라6000","스컬트라8000","스컬트라 팀"] },
+    { name: "메리다 에어로", bikes: ["스피더","스컬트라100","스컬트라400","리액토4000","리액토6000","리액토8000","리액토 팀"] },
+
+    { name: "써벨로 올라운드", bikes: ["S1","R2","R3","칼레도니아","솔로이스트","R5","R5(2026)"] },
+    { name: "써벨로 에어로", bikes: ["S1","S2","S3","칼레도니아","솔로이스트","S5","S5(2026)"] },
+
+    { name: "BMC 클라임", bikes: ["UC01","AC01","팀머신 SLR SEVEN","팀머신 SLR FOUR","팀머신 SLR THREE","팀머신 SLR 01 THREE","팀머신 SLR 01 ONE"] },
+    { name: "BMC 레이스", bikes: ["UC01","AC01","팀머신 SLR SEVEN","팀머신 SLR FOUR","팀머신 SLR THREE","팀머신 R 01 THREE","팀머신 R 01 ONE"] },
+
+    { name: "비앙키", bikes: ["C 스포츠","니로네7","니로네7 105","스프린트","아리아","올트레 프로","올트레 RC"] },
+    { name: "트렉", bikes: ["FX","에몬다 ALR","도마니 AL","도마니 SL5","마돈 SL7","마돈 SLR7","마돈 SLR9"] }
+  ];
+
+  const hiddenTrees = [
+    { name: "팩터 올라운드 (히든)", startLevel: 5, bikes: ["O2","Ostro VAM","Ostro VAM 2.0"] },
+    { name: "팩터 클라임 (히든)", startLevel: 5, bikes: ["O2","O2 VAM","O2 VAM Gen2"] }
+  ];
+
+let level=0, selectedTree=null, destroyed=false, isHidden=false, isLoading=false;
+const recordKey="gibyeon_record";
+
+function enhance(){
+  if(destroyed||level>=7||isLoading)return;
+  isLoading=true;
+  document.getElementById("enhanceBtn").disabled=true;
+  show("자전거 강화중...", "");
+
+  setTimeout(processEnhance,1500);
+}
+
+function processEnhance(){
+  if(Math.random()>successRates[level]){
+    destroyed=true;
+    show("자전거 강화에 실패하였습니다...", "fail");
+    end();
+    return;
+  }
+
+  if(level===0){
+    if(Math.random()<=0.01){
+      selectedTree=hiddenTrees[0];
+      isHidden=true;
+      level=5;
+      updateUI();
+      show("히든 루트 개방!", "hidden");
+      end();
+      return;
+    }
+    selectedTree=normalTrees[Math.floor(Math.random()*normalTrees.length)];
+  }
+
+  level++;
+  updateUI();
+  if(level===7) saveRecord();
+  show("강화 성공!", level>=5?"success high":"success");
+  end();
+}
+
+function updateUI(){
+  document.getElementById("level").innerText="강화 등급: +"+level;
+  if(!selectedTree){
+    document.getElementById("brand").innerText="브랜드: -";
+    document.getElementById("bike").innerText="자전거: 따릉이";
+  }else{
+    document.getElementById("brand").innerText="브랜드: "+selectedTree.name;
+    document.getElementById("bike").innerText=
+      "자전거: "+(isHidden?selectedTree.bikes[level-5]:selectedTree.bikes[level-1]);
+  }
+}
+
+function show(text,cls){
+  const el=document.getElementById("result");
+  el.className="result "+cls;
+  el.innerText=text;
+}
+
+function saveRecord(){
+  const best=Number(localStorage.getItem(recordKey)||0);
+  if(level>best) localStorage.setItem(recordKey,level);
+  document.getElementById("record").innerText="최고 기록: "+level;
+}
+
+function end(){
+  isLoading=false;
+  document.getElementById("enhanceBtn").disabled=false;
+}
+
+function resetGame(){
+  level=0; destroyed=false; selectedTree=null; isHidden=false;
+  updateUI();
+  show("게임 시작","");
+}
+
+document.getElementById("record").innerText=
+  "최고 기록: "+(localStorage.getItem(recordKey)||0);
+resetGame();
+</script>
+
+</body>
+</html>
